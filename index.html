@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>お気に入りルート</title>
+<meta name="description" content="裏道をつないで行く、自分用のルート作成とナビ">
+<meta name="theme-color" content="#0b3fa8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="お気に入りルート">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="地図"></div>
+
+<div id="top">
+  <form id="search" role="search">
+    <input id="q" type="search" enterkeyhint="search" placeholder="場所・住所を検索" aria-label="場所・住所を検索" autocomplete="off">
+    <button class="ic" type="submit" aria-label="検索"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg></button>
+    <button class="ic" type="button" id="menu" aria-label="保存したルートと設定"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </form>
+  <ul id="results" hidden></ul>
+  <div id="hint" role="status" hidden><span></span><button id="hint-x" type="button">やめる</button></div>
+</div>
+
+<div id="tools">
+  <button id="undo" class="fab" type="button" hidden aria-label="ひとつ前に戻す"><svg viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a6 6 0 0 1 0 12"/></svg></button>
+  <button id="locate" class="fab" type="button" aria-label="現在地へ"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+</div>
+
+<section id="sheet" aria-label="ルート">
+  <div id="empty">
+    <h1>行き先を決めましょう</h1>
+    <p>検索するか、地図をタップします。出発地を決めなければ現在地から出発します。</p>
+  </div>
+  <ol id="points" hidden></ol>
+  <div id="status" role="status" hidden></div>
+  <div id="route" hidden>
+    <div class="sum"><strong id="km"></strong><span id="min"></span></div>
+    <div id="strip" role="img"></div>
+    <p id="diff"></p>
+    <ul id="notes"></ul>
+  </div>
+  <div id="controls">
+    <div class="seg" role="radiogroup" aria-label="移動手段">
+      <label><input type="radio" name="mode" value="car"><span>車</span></label>
+      <label><input type="radio" name="mode" value="bicycle"><span>自転車</span></label>
+    </div>
+    <label class="slide"><span>大通りを避ける強さ <b id="avoid-t"></b></span>
+      <input id="avoid" type="range" min="0" max="100" step="10"><i><em>最短</em><em>裏道</em></i></label>
+  </div>
+  <div id="actions" hidden>
+    <button id="go" class="pri" type="button">ナビを始める</button>
+    <button id="sim" type="button">試走</button>
+    <button id="save" type="button">保存</button>
+  </div>
+</section>
+
+<section id="pick" hidden aria-label="選んだ地点">
+  <h2 id="pick-t"></h2>
+  <div class="row"><button data-p="start" type="button">ここから出発</button><button data-p="via" type="button">経由する</button><button data-p="goal" class="pri" type="button">目的地にする</button></div>
+  <div id="road" hidden><p id="road-t"></p><button id="road-avoid" type="button">この道を避ける</button></div>
+  <button id="pick-x" class="txt" type="button">閉じる</button>
+</section>
+
+<section id="nav" hidden aria-label="ナビ">
+  <div id="sign"><svg id="arrow" viewBox="0 0 64 64" aria-hidden="true"></svg><div><strong id="nd"></strong><span id="na"></span><small id="nw"></small></div></div>
+  <div id="bar"><div><strong id="nr"></strong><span id="nt"></span></div><button id="mute" type="button" aria-pressed="false">音声 入</button><button id="stop" type="button">終了</button></div>
+</section>
+
+<dialog id="dlg-menu">
+  <h2>保存したルート</h2><ul id="saved"></ul>
+  <h2>避けている道</h2><ul id="avoided"></ul>
+  <h2>設定</h2>
+  <label>車幅(m)<input id="width" type="number" min="1.2" max="2.5" step="0.05" inputmode="decimal"></label>
+  <label>地図<select id="base"><option value="gsi">地理院地図(淡色)</option><option value="osm">OpenStreetMap</option></select></label>
+  <button id="refresh" type="button">このルートの道路データを取り直す</button>
+  <button id="clear" type="button">端末内の道路データを消す</button>
+  <p id="data-at"></p>
+  <button class="pri" data-close type="button">閉じる</button>
+</dialog>
+<dialog id="dlg-save"><form method="dialog"><h2>ルートを保存</h2><label>名前<input id="name" required maxlength="40"></label><div class="row"><button value="no" formnovalidate>やめる</button><button class="pri" value="ok">保存</button></div></form></dialog>
+<dialog id="dlg-safe"><h2>走り出す前に</h2>
+  <ul><li><b>現地の標識が最優先です。</b>一方通行や通行止めのデータは、抜けや古い情報を含みます。</li><li>スマホは固定し、走行中は手に持たず、画面を見続けないでください。</li><li>画面を消したり別のアプリに切り替えたりすると、案内が止まります。</li></ul>
+  <div class="row"><button data-close type="button">やめる</button><button id="agree" class="pri" type="button">わかりました</button></div></dialog>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
